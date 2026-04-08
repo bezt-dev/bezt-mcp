@@ -2,10 +2,6 @@
 
 **The free MCP that gives your AI coding assistant instant access to curated best practices for thousands of technologies.**
 
-> Stop guessing. Start coding with proven patterns.
-
----
-
 ## ⚡ One-Click Install
 
 ### VS Code / GitHub Copilot

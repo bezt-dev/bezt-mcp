@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# ==========================================================
+# Pre-commit hook: bezt-mcp
+# - Ruff lint + format check
+# - Secret detection
+# - Run tests for modified files
+# ==========================================================
+set -e
+
+echo "🔍 bezt-mcp pre-commit checks..."
+
+# ---- 1. Secret detection ----
+SECRETS_FOUND=0
+for file in $(git diff --cached --name-only --diff-filter=ACM); do
+    [[ "$file" == .hooks/* ]] && continue
+    [[ ! -f "$file" ]] && continue
+    if grep -qEi '(sk-proj-|sk-[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|ghp_[a-zA-Z0-9]{36}|password\s*=\s*["\x27][^"\x27]{8,})' "$file" 2>/dev/null; then
+        echo "❌ POTENTIAL SECRET in $file"
+        SECRETS_FOUND=1
+    fi
+done
+if [[ $SECRETS_FOUND -eq 1 ]]; then
+    echo "⛔ Commit blocked: potential secrets detected. Review the files above."
+    exit 1
+fi
+
+# ---- 2. Ruff lint + format (Python) ----
+PYTHON_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.py$' || true)
+if [[ -n "$PYTHON_FILES" ]]; then
+    echo "  Ruff lint..."
+    uv run ruff check $PYTHON_FILES
+    echo "  Ruff format check..."
+    uv run ruff format --check $PYTHON_FILES
+fi
+
+# ---- 3. Run tests for modified files ----
+TEST_FILES=""
+for f in $PYTHON_FILES; do
+    test_file="tests/test_$(basename "$f")"
+    if [[ -f "$test_file" ]]; then
+        TEST_FILES="$TEST_FILES $test_file"
+    fi
+done
+if [[ -n "$TEST_FILES" ]]; then
+    echo "  Running tests..."
+    uv run pytest $TEST_FILES -x -q
+fi
+
+echo "✅ All pre-commit checks passed"
